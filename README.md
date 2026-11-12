@@ -29,7 +29,7 @@ Both are Mexico City local time, without a UTC offset (the same clock as the tra
     "account": "SANTANDER LIKEU",
     "account_last4": "1234",
     "date": "2026-11-03T14:32:05",
-    "amount": -1250.0,
+    "amount": 1250.0,
     "currency": "MXN",
     "type": "purchase",
     "description": "EXAMPLE STORE",
@@ -45,8 +45,8 @@ Both are Mexico City local time, without a UTC offset (the same clock as the tra
 | `source` | Always `santander_mx`. |
 | `account` | `SANTANDER` (debit account), `SANTANDER LIKEU` or `SANTANDER GOLD` (cards). |
 | `account_last4` | Last 4 digits of the card or account, or `null`. |
-| `amount` | Signed: negative = money out, positive = money in. |
-| `type` | `purchase`, `transfer_in` or `transfer_out`. |
+| `amount` | Always positive. The direction is carried by `type`. |
+| `type` | `purchase` (money out), `transfer_in` (money in) or `transfer_out` (money out). |
 | `description` | Merchant for purchases, the other bank for transfers, or `null`. |
 | `details` | Remaining bank-specific fields, as parsed: `sender_bank`, `source_account`, `tracking_key`, `concept`, `dest_bank`, `dest_account_last4`, `reference`. |
 | `unparsed` | Emails in the queried range that could not be turned into a transaction (unknown format, or no plain-text body). Not filtered by date. |

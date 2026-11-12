@@ -189,7 +189,7 @@ class TestPagination:
             transactions, unparsed = fetch_transactions()
         assert transactions[0]["id"] == "m1"
         assert transactions[0]["source"] == "santander_mx"
-        assert transactions[0]["amount"] == -618.2
+        assert transactions[0]["amount"] == 618.2
         assert unparsed == []
 
     def test_message_without_plain_body_is_listed_in_unparsed(self):

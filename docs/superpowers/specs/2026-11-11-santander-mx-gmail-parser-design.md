@@ -39,7 +39,7 @@ Load: 1–5 calls per day.
     "account": "SANTANDER LIKEU",
     "account_last4": "1234",
     "date": "2026-11-03T14:32:05",
-    "amount": -1250.0,
+    "amount": 1250.0,
     "currency": "MXN",
     "type": "purchase",
     "description": "EXAMPLE STORE",
@@ -57,7 +57,8 @@ Load: 1–5 calls per day.
 | `account` | `bank` |
 | `account_last4` | `card_last4`, else `account_last4`, else `null` |
 | `date`, `currency` | unchanged |
-| `type` / `amount` sign | `purchase` → `purchase`, −amount · `transfer` → `transfer_in`, +amount · `outgoing_transfer` → `transfer_out`, −amount |
+| `type` | `purchase` → `purchase` · `transfer` → `transfer_in` · `outgoing_transfer` → `transfer_out` |
+| `amount` | unchanged; always positive, the `type` carries the direction |
 | `description` | `merchant`, else `sender_bank`, else `dest_bank`, else `null` |
 | `details` | every other parser key, untouched (`sender_bank`, `dest_bank`, `dest_account_last4`, `source_account`, `tracking_key`, `concept`, `reference`) |
 

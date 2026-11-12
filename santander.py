@@ -137,24 +137,24 @@ def fetch_transactions(
 # ---------------------------------------------------------------------------
 SOURCE = "santander_mx"
 
-# parser type -> (generic type, amount sign: negative = money out)
+# parser type -> generic type (the type carries the direction; amount is always positive)
 _GENERIC_TYPES = {
-	TX_TYPE_PURCHASE: ("purchase", -1),
-	TX_TYPE_TRANSFER: ("transfer_in", 1),
-	TX_TYPE_OUTGOING_TRANSFER: ("transfer_out", -1),
+	TX_TYPE_PURCHASE: "purchase",
+	TX_TYPE_TRANSFER: "transfer_in",
+	TX_TYPE_OUTGOING_TRANSFER: "transfer_out",
 }
 _CORE_KEYS = {"bank", "amount", "currency", "date", "type", "merchant", "card_last4", "account_last4"}
 
 
 def to_generic(tx: dict, msg_id: str) -> dict:
-	generic_type, sign = _GENERIC_TYPES[tx["type"]]
+	generic_type = _GENERIC_TYPES[tx["type"]]
 	return {
 		"id": msg_id,
 		"source": SOURCE,
 		"account": tx["bank"],
 		"account_last4": tx.get("card_last4") or tx.get("account_last4"),
 		"date": tx["date"],
-		"amount": sign * tx["amount"],
+		"amount": tx["amount"],
 		"currency": tx["currency"],
 		"type": generic_type,
 		"description": tx.get("merchant") or tx.get("sender_bank") or tx.get("dest_bank"),
