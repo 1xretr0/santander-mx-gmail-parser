@@ -1,0 +1,9 @@
+.git
+.venv
+.env
+token.json
+credentials.json
+data/
+__pycache__
+.pytest_cache
+.superpowers
