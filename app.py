@@ -52,7 +52,7 @@ def health():
 
 @app.route("/transactions")
 def transactions():
-    if API_TOKEN is None:
+    if not API_TOKEN:
         return _error("API_TOKEN is not configured", 503)
     if not _authorized():
         return _error("Unauthorized", 401)

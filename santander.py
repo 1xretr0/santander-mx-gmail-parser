@@ -95,8 +95,13 @@ def fetch_transactions(
 				.execute()
 			)
 
-			plain_body = _extract_plain_body(msg["payload"])
-			tx = parse_transaction(plain_body) if plain_body else None
+			# One malformed email must not fail every request whose window covers it.
+			try:
+				plain_body = _extract_plain_body(msg["payload"])
+				tx = parse_transaction(plain_body) if plain_body else None
+			except Exception:
+				logger.exception(f"Parser failed on message {msg_ref['id']}")
+				tx = None
 			if tx:
 				transactions.append(to_generic(tx, msg_ref["id"]))
 				label = (

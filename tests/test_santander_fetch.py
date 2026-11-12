@@ -231,3 +231,18 @@ class TestInteractiveFlag:
         with patcher:
             fetch_transactions(since_epoch=None, interactive=True)
         assert calls == [True]
+
+
+class TestParserFailure:
+    def test_message_whose_parser_raises_is_listed_in_unparsed(self):
+        """A malformed email (here an impossible date, which makes strptime
+        raise) must not 500 every request whose window covers it."""
+        bad_date = PURCHASE_EMAIL.replace("15/06/2026", "31/02/2026")
+        fake_messages, patcher = _patch_gmail(
+            pages=[{"messages": [{"id": "m1"}, {"id": "m2"}]}],
+            bodies={"m1": _plain_text_payload(bad_date), "m2": _plain_text_payload(PURCHASE_EMAIL)},
+        )
+        with patcher:
+            transactions, unparsed = fetch_transactions()
+        assert [t["id"] for t in transactions] == ["m2"]
+        assert unparsed == [{"id": "m1", "subject": "test", "received_at": None}]

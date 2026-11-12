@@ -134,3 +134,10 @@ def test_refresh_error_503(client, fake_fetch):
 def test_http_error_502(client, fake_fetch):
     fake_fetch.raises = HttpError(resp=MagicMock(status=500, reason="x"), content=b"")
     assert client.get("/transactions?since=2026-11-01", headers=AUTH).status_code == 502
+
+
+def test_api_token_empty_503(client, fake_fetch, monkeypatch):
+    monkeypatch.setattr(app_module, "API_TOKEN", "")
+    resp = client.get("/transactions?since=2026-11-01", headers={"Authorization": "Bearer "})
+    assert resp.status_code == 503
+    assert fake_fetch.calls == []
