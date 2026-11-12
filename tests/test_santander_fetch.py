@@ -106,6 +106,22 @@ class TestSinceEpochQuery:
             fetch_transactions()
         assert "after:" not in fake_messages.list_calls[0]["q"]
 
+    def test_adds_before_filter_when_until_epoch_given(self):
+        fake_messages, patcher = _patch_gmail(
+            pages=[{"messages": []}], bodies={}
+        )
+        with patcher:
+            fetch_transactions(since_epoch=1700000000, until_epoch=1700100000)
+        assert "before:1700100000" in fake_messages.list_calls[0]["q"]
+
+    def test_omits_before_filter_when_until_epoch_is_none(self):
+        fake_messages, patcher = _patch_gmail(
+            pages=[{"messages": []}], bodies={}
+        )
+        with patcher:
+            fetch_transactions(since_epoch=1700000000)
+        assert "before:" not in fake_messages.list_calls[0]["q"]
+
 
 class TestPagination:
     def test_follows_next_page_token_until_exhausted(self):
@@ -119,7 +135,7 @@ class TestPagination:
         ]
         fake_messages, patcher = _patch_gmail(pages, bodies)
         with patcher:
-            transactions = fetch_transactions(since_epoch=None)
+            transactions, unparsed = fetch_transactions(since_epoch=None)
         assert len(transactions) == 2
         assert len(fake_messages.list_calls) == 2
         assert fake_messages.list_calls[1]["pageToken"] == "page2"
@@ -142,7 +158,7 @@ class TestPagination:
             },
         )
         with patcher:
-            transactions = fetch_transactions()
+            transactions, unparsed = fetch_transactions()
         assert len(transactions) == 2
 
     def test_unparsable_message_is_skipped_and_later_pages_still_processed(self):
@@ -159,16 +175,42 @@ class TestPagination:
         ]
         fake_messages, patcher = _patch_gmail(pages, bodies)
         with patcher:
-            transactions = fetch_transactions(since_epoch=None)
+            transactions, unparsed = fetch_transactions(since_epoch=None)
         assert len(transactions) == 1
         assert len(fake_messages.list_calls) == 2
+        assert unparsed == [{"id": "m1", "subject": "test", "received_at": None}]
+
+    def test_returns_generic_transactions_with_message_id(self):
+        fake_messages, patcher = _patch_gmail(
+            pages=[{"messages": [{"id": "m1"}]}],
+            bodies={"m1": _plain_text_payload(PURCHASE_EMAIL)},
+        )
+        with patcher:
+            transactions, unparsed = fetch_transactions()
+        assert transactions[0]["id"] == "m1"
+        assert transactions[0]["source"] == "santander_mx"
+        assert transactions[0]["amount"] == -618.2
+        assert unparsed == []
+
+    def test_message_without_plain_body_is_listed_in_unparsed(self):
+        html_only = {
+            "payload": {"mimeType": "text/html", "headers": [], "body": {"data": ""}},
+            "internalDate": "1700000000000",
+        }
+        fake_messages, patcher = _patch_gmail(
+            pages=[{"messages": [{"id": "m1"}]}], bodies={"m1": html_only}
+        )
+        with patcher:
+            transactions, unparsed = fetch_transactions()
+        assert transactions == []
+        assert unparsed == [{"id": "m1", "subject": "", "received_at": "2023-11-14T22:13:20+00:00"}]
 
 
 class TestInteractiveFlag:
-    """The server (Phase 2) calls fetch_transactions(interactive=False) so a
-    sync request never blocks on an interactive OAuth browser flow."""
+    """The API server calls fetch_transactions() without a browser, so it
+    defaults to non-interactive auth and never blocks on the OAuth flow."""
 
-    def test_defaults_to_interactive_authentication(self):
+    def test_defaults_to_non_interactive_authentication(self):
         calls = []
         fake_messages, patcher = _patch_gmail(
             pages=[{"messages": []}],
@@ -177,9 +219,9 @@ class TestInteractiveFlag:
         )
         with patcher:
             fetch_transactions(since_epoch=None)
-        assert calls == [True]
+        assert calls == [False]
 
-    def test_forwards_interactive_false_to_authenticate(self):
+    def test_forwards_interactive_true_to_authenticate(self):
         calls = []
         fake_messages, patcher = _patch_gmail(
             pages=[{"messages": []}],
@@ -187,5 +229,5 @@ class TestInteractiveFlag:
             authenticate=lambda interactive=True: calls.append(interactive),
         )
         with patcher:
-            fetch_transactions(since_epoch=None, interactive=False)
-        assert calls == [False]
+            fetch_transactions(since_epoch=None, interactive=True)
+        assert calls == [True]

@@ -6,7 +6,7 @@ import os
 import re
 import base64
 import webbrowser
-from datetime import datetime
+from datetime import datetime, timezone
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -54,15 +54,15 @@ class AuthenticationRequiredError(RuntimeError):
 # ---------------------------------------------------------------------------
 # Gmail fetch & orchestration
 # ---------------------------------------------------------------------------
-def fetch_transactions(since_epoch: int | None = None, interactive: bool = True) -> list[dict]:
-	"""Fetches Santander purchase notifications from Gmail and returns parsed
-	transactions. Stateless: the caller (process_transactions.py) derives
-	`since_epoch` from the DB's newest stored transaction for this source
-	instead of a per-client last-run file; `None` fetches the whole label.
-	Pages through the full result set via `nextPageToken` — GMAIL_MAX_RESULTS
-	is only the page size, not a hard cap. `interactive=False` (used by the
-	server's /api/sync) disables the browser-based OAuth flow — see
-	_authenticate."""
+def fetch_transactions(
+	since_epoch: int | None = None, until_epoch: int | None = None, interactive: bool = False
+) -> tuple[list[dict], list[dict]]:
+	"""Fetches Santander notifications from Gmail received between the epochs
+	(either bound optional) and returns `(transactions, unparsed)`: generic
+	transactions (see to_generic) and `{id, subject, received_at}` for each
+	message no parser could read. Pages through the full result set via
+	`nextPageToken` — GMAIL_MAX_RESULTS is only the page size. Non-interactive
+	by default so the API server never opens the OAuth browser flow."""
 	service = build(
 		GMAIL_SERVICE_NAME, GMAIL_SERVICE_VERSION, credentials=_authenticate(interactive)
 	)
@@ -70,8 +70,11 @@ def fetch_transactions(since_epoch: int | None = None, interactive: bool = True)
 	query = f"label:{GMAIL_LABEL_SANTANDER}"
 	if since_epoch is not None:
 		query += f" after:{since_epoch}"
+	if until_epoch is not None:
+		query += f" before:{until_epoch}"
 
 	transactions = []
+	unparsed = []
 	any_messages = False
 	page_token = None
 	while True:
@@ -93,12 +96,9 @@ def fetch_transactions(since_epoch: int | None = None, interactive: bool = True)
 			)
 
 			plain_body = _extract_plain_body(msg["payload"])
-			if not plain_body:
-				continue
-
-			tx = parse_transaction(plain_body)
+			tx = parse_transaction(plain_body) if plain_body else None
 			if tx:
-				transactions.append(tx)
+				transactions.append(to_generic(tx, msg_ref["id"]))
 				label = (
 					tx.get("merchant")
 					or tx.get("dest_bank")
@@ -109,6 +109,13 @@ def fetch_transactions(since_epoch: int | None = None, interactive: bool = True)
 			else:
 				subject = _get_header(msg["payload"], "Subject")
 				logger.warning(f"  ⚠ Could not parse transaction from: {subject}")
+				internal_date = msg.get("internalDate")
+				unparsed.append({
+					"id": msg_ref["id"],
+					"subject": subject,
+					"received_at": datetime.fromtimestamp(int(internal_date) / 1000, timezone.utc).isoformat()
+					if internal_date else None,
+				})
 
 		page_token = results.get("nextPageToken")
 		if not page_token:
@@ -117,7 +124,37 @@ def fetch_transactions(since_epoch: int | None = None, interactive: bool = True)
 	if not any_messages:
 		logger.warning("No new Santander notifications found.")
 
-	return transactions
+	return transactions, unparsed
+
+
+# ---------------------------------------------------------------------------
+# Generic (client-facing) transaction shape
+# ---------------------------------------------------------------------------
+SOURCE = "santander_mx"
+
+# parser type -> (generic type, amount sign: negative = money out)
+_GENERIC_TYPES = {
+	TX_TYPE_PURCHASE: ("purchase", -1),
+	TX_TYPE_TRANSFER: ("transfer_in", 1),
+	TX_TYPE_OUTGOING_TRANSFER: ("transfer_out", -1),
+}
+_CORE_KEYS = {"bank", "amount", "currency", "date", "type", "merchant", "card_last4", "account_last4"}
+
+
+def to_generic(tx: dict, msg_id: str) -> dict:
+	generic_type, sign = _GENERIC_TYPES[tx["type"]]
+	return {
+		"id": msg_id,
+		"source": SOURCE,
+		"account": tx["bank"],
+		"account_last4": tx.get("card_last4") or tx.get("account_last4"),
+		"date": tx["date"],
+		"amount": sign * tx["amount"],
+		"currency": tx["currency"],
+		"type": generic_type,
+		"description": tx.get("merchant") or tx.get("sender_bank") or tx.get("dest_bank"),
+		"details": {k: v for k, v in tx.items() if k not in _CORE_KEYS},
+	}
 
 # ---------------------------------------------------------------------------
 # Gmail OAuth authentication
@@ -402,3 +439,9 @@ def _part_charset(part: dict) -> str:
 def _get_header(payload: dict, name: str) -> str:
 	headers = {h["name"]: h["value"] for h in payload.get("headers", [])}
 	return headers.get(name, "")
+
+
+if __name__ == "__main__":
+	# One-time interactive OAuth on a machine with a browser; copy token.json to the host.
+	_authenticate(interactive=True)
+	print(f"Token written to {TOKEN_FILE}")
