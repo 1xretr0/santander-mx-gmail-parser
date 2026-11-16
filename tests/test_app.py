@@ -2,7 +2,7 @@
 # Tests for the REST API: auth, since/until parsing, window filter, errors.
 # Gmail is never called: santander.fetch_transactions is replaced per test.
 # ---------------------------------------------------------------------------
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import pytest
@@ -141,3 +141,34 @@ def test_api_token_empty_503(client, fake_fetch, monkeypatch):
     resp = client.get("/transactions?since=2026-11-01", headers={"Authorization": "Bearer "})
     assert resp.status_code == 503
     assert fake_fetch.calls == []
+
+
+def _from_now(**delta) -> str:
+    now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    return (now + timedelta(**delta)).isoformat()
+
+
+def test_future_since_400(client, fake_fetch):
+    resp = client.get(f"/transactions?since={_from_now(days=3)}", headers=AUTH)
+    assert resp.status_code == 400
+    assert "future" in resp.get_json()["error"]
+    assert fake_fetch.calls == []
+
+
+def test_future_until_400(client, fake_fetch):
+    resp = client.get(f"/transactions?since=2026-11-01&until={_from_now(days=3)}", headers=AUTH)
+    assert resp.status_code == 400
+    assert "future" in resp.get_json()["error"]
+    assert fake_fetch.calls == []
+
+
+def test_far_future_until_400_not_500(client, fake_fetch):
+    resp = client.get("/transactions?since=2026-11-01&until=9999-12-31", headers=AUTH)
+    assert resp.status_code == 400
+    assert fake_fetch.calls == []
+
+
+def test_until_a_few_hours_ahead_is_tolerated(client, fake_fetch):
+    """A client sending UTC 'now' (6h ahead of Mexico City) or with a fast clock must still work."""
+    resp = client.get(f"/transactions?since=2026-11-01&until={_from_now(hours=6)}", headers=AUTH)
+    assert resp.status_code == 200

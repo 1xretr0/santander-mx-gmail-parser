@@ -23,7 +23,7 @@ Load: 1–5 calls per day.
 - **Gmail query.** `label:<GMAIL_LABEL> after:<epoch(since − 1 day)> [before:<epoch(until + 1 day)>]`, where the epoch treats the naive datetime as UTC. The ±1 day covers the UTC−6 offset and email delivery lag.
 - **Filtering.** Transactions are filtered precisely on their parsed `date`: `since <= date < until`.
 - **Errors.**
-  - `400`: `since` missing, unparseable `since`/`until`, a value with an offset, `since >= until`
+  - `400`: `since` missing, unparseable `since`/`until`, a value with an offset, a value more than a day in the future (the grace covers Mexico City being behind UTC and client clock skew), `since >= until`
   - `401`: missing or wrong token
   - `503`: Gmail token missing or not refreshable (`AuthenticationRequiredError`, or `google.auth.exceptions.RefreshError` such as a revoked token). The body says to re-authorize locally and upload `token.json`.
   - `502`: `googleapiclient.errors.HttpError`

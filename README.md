@@ -55,7 +55,7 @@ Errors (body `{"error": "..."}`):
 
 | Status | When |
 |---|---|
-| `400` | `since` missing, unparseable date, a date with a UTC offset, `since >= until` |
+| `400` | `since` missing, unparseable date, a date with a UTC offset, a date more than a day in the future, `since >= until` |
 | `401` | Missing or wrong bearer token |
 | `502` | The Gmail API request failed |
 | `503` | `API_TOKEN` is not configured, or the Gmail token is missing/expired/revoked: re-run the [one-time authorization](#3-authorize-gmail-once) and upload `token.json` |

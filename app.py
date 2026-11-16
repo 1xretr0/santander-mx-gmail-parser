@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 
+FUTURE_GRACE = timedelta(days=1)
 REAUTH_MESSAGE = "Gmail re-authorization needed: run python santander.py locally and upload token.json"
 
 
@@ -38,6 +39,9 @@ def _parse_param(name: str) -> datetime | None:
     value = datetime.fromisoformat(raw)
     if value.tzinfo is not None:
         raise ValueError(f"{name} must be Mexico City local time without a UTC offset")
+    # The grace covers Mexico City being behind UTC and client clock skew.
+    if value > datetime.now(timezone.utc).replace(tzinfo=None) + FUTURE_GRACE:
+        raise ValueError(f"{name} is in the future")
     return value
 
 
