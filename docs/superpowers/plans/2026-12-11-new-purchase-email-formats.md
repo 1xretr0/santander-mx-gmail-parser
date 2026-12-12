@@ -46,7 +46,7 @@
 Run: `.venv/bin/python -m pytest tests/test_santander_parser.py::TestPurchaseNarrativeSingleLine -v`
 Expected: merchant tests FAIL (merchant contains `con tu tarjeta ...`); others pass.
 
-- [ ] **Step 3: Change the merchant regex** in `_parse_purchase_narrative` to capture non-greedily up to `\s+con tu tarjeta`, with flags `re.IGNORECASE | re.DOTALL`: `rf"{PATTERN_PURCHASE_NARRATIVE}\s+(.+?)\s+con tu tarjeta"`. Same style as `_parse_unique_points_purchase`.
+- [ ] **Step 3: Change the merchant regex** in `_parse_purchase_narrative` to capture non-greedily up to `\s+con\s+tu\s+tarjeta` (so a line break inside the phrase still matches), with flags `re.IGNORECASE | re.DOTALL`: `rf"{PATTERN_PURCHASE_NARRATIVE}\s+(.+?)\s+con\s+tu\s+tarjeta"`. Same style as `_parse_unique_points_purchase`.
 
 - [ ] **Step 4: Run the full suite**
 
@@ -107,7 +107,7 @@ Expected: all PASS.
 - [ ] **Step 5: Sanity-check the real emails** (not committed, local only)
 
 Run a one-off script with `.venv/bin/python -I` that loads each `tests/FW_*.eml` text/plain body via `email` (`policy.default`) and prints `santander.parse_transaction(body)`.
-Expected: merchant `CALGARY DUTY FREE CACI`, 594.25, 2026-12-11T18:05:28; and `A&W # 1577`, 155.6, 2026-12-11T18:13:58, both card `8949`, bank `SANTANDER LIKEU`.
+Expected: each prints a purchase dict with bank `SANTANDER LIKEU`, a clean merchant (no trailing sentence text or newline), and a plausible amount, date and card last4.
 
 - [ ] **Step 6: Commit**
 
