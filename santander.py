@@ -226,10 +226,10 @@ def parse_transaction(plain_text: str) -> dict | None:
 # Purchase parsers (field-style & narrative-style)
 # ---------------------------------------------------------------------------
 def _parse_purchase(decoded: str) -> dict | None:
-	amount_match = re.search(r"Monto:\s*\$([0-9,]+\.\d{2})\s*(MXN)?", decoded)
+	amount_match = re.search(r"Monto:\s*\$+([0-9,]+\.\d{2})\s*(MXN)?", decoded)
 	merchant_match = re.search(r"Comercio:\s*(.+)", decoded)
 	date_match = re.search(
-		r"Fecha y hora:\s*(\d{2}/\d{2}/\d{4})\s+(\d{2}:\d{2}:\d{2})", decoded
+		r"Fecha y hora:\s*(\d{2})\s*/\s*(\d{2})\s*/\s*(\d{4}),?\s+(\d{2}:\d{2}:\d{2})", decoded
 	)
 
 	card_match = re.search(rf"{PATTERN_ACCOUNT_TERMINATION}:\s*(\d{{4}})", decoded)
@@ -238,8 +238,8 @@ def _parse_purchase(decoded: str) -> dict | None:
 		return None
 
 	amount_str = amount_match.group(1).replace(",", "")
-	date_str = f"{date_match.group(1)} {date_match.group(2)}"
-	tx_date = datetime.strptime(date_str, DATE_FORMAT_TX)
+	day, month, year, time_str = date_match.groups()
+	tx_date = datetime.strptime(f"{day}/{month}/{year} {time_str}", DATE_FORMAT_TX)
 
 	return {
 		"bank": BANK_SANTANDER_LIKEU,

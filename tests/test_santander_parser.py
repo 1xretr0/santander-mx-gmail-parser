@@ -81,6 +81,59 @@ class TestPurchaseParser:
         assert tx is None
 
 # ---------------------------------------------------------------------------
+# Test data: Purchase emails (field-style, cashback layout with "$$" and spaced date)
+# ---------------------------------------------------------------------------
+PURCHASE_CASHBACK_EMAIL = """\
+EXAMPLE, esta compra podría darte hasta $$7.78 MXN de cashback en tu cuenta Santander.
+
+Te informamos que se autorizó una compra con tu tarjeta de crédito terminación: 1234.
+
+Detalle de la operación
+
+Monto:
+
+$$155.60 MXN
+
+Comercio:
+
+EXAMPLE STORE # 1577
+
+Fecha y hora:
+
+11 / 12 / 2026, 18:13:58 hrs.
+"""
+
+class TestPurchaseCashbackParser:
+    def test_parses_amount_not_cashback(self):
+        tx = parse_transaction(PURCHASE_CASHBACK_EMAIL)
+        assert tx["amount"] == 155.60
+
+    def test_parses_merchant(self):
+        tx = parse_transaction(PURCHASE_CASHBACK_EMAIL)
+        assert tx["merchant"] == "EXAMPLE STORE # 1577"
+
+    def test_parses_card_last4(self):
+        tx = parse_transaction(PURCHASE_CASHBACK_EMAIL)
+        assert tx["card_last4"] == "1234"
+
+    def test_parses_date(self):
+        tx = parse_transaction(PURCHASE_CASHBACK_EMAIL)
+        assert tx["date"] == "2026-12-11T18:13:58"
+
+    def test_type_is_purchase(self):
+        tx = parse_transaction(PURCHASE_CASHBACK_EMAIL)
+        assert tx["type"] == "purchase"
+
+    def test_bank_is_santander_likeu(self):
+        tx = parse_transaction(PURCHASE_CASHBACK_EMAIL)
+        assert tx["bank"] == BANK_SANTANDER_LIKEU
+
+    def test_double_dollar_with_thousands(self):
+        email = PURCHASE_CASHBACK_EMAIL.replace("$$155.60", "$$1,234.56")
+        tx = parse_transaction(email)
+        assert tx["amount"] == 1234.56
+
+# ---------------------------------------------------------------------------
 # Test suite: Purchase parser (narrative-style)
 # ---------------------------------------------------------------------------
 class TestPurchaseNarrativeParser:
