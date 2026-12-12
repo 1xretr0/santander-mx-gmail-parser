@@ -171,8 +171,6 @@ pytest tests/ -v
 
 Tests never call Gmail. Test fixtures must not contain personal data: use placeholders such as `example.com` and `1234`.
 
-The parsers in `santander.py` are kept identical to finance-tracker's `backend/banks/santander.py`, so fixes can be copied between the two.
-
 ## License
 
 MIT, see [LICENSE](LICENSE).
