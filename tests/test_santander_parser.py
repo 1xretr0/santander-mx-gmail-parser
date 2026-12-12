@@ -217,6 +217,11 @@ class TestPurchaseNarrativeSingleLine:
         tx = parse_transaction(PURCHASE_NARRATIVE_CON_EMAIL)
         assert tx["merchant"] == "CAFE CON LECHE"
 
+    def test_double_dollar_amount(self):
+        email = PURCHASE_NARRATIVE_SINGLE_LINE_EMAIL.replace("$594.25", "$$55.47")
+        tx = parse_transaction(email)
+        assert tx["amount"] == 55.47
+
     def test_line_break_inside_con_tu_tarjeta(self):
         for wrapped in ("con\ntu tarjeta", "con tu\ntarjeta"):
             email = PURCHASE_NARRATIVE_SINGLE_LINE_EMAIL.replace("con tu tarjeta", wrapped)

@@ -258,7 +258,7 @@ def _parse_purchase_narrative(decoded: str) -> dict | None:
 		rf"{PATTERN_PURCHASE_NARRATIVE}\s+(.+?)\s+con\s+tu\s+tarjeta", decoded, re.IGNORECASE | re.DOTALL
 	)
 	card_match = re.search(rf"{PATTERN_ACCOUNT_TERMINATION}\s*\*{{0,2}}(\d{{4}})", decoded)
-	amount_match = re.search(r"un monto de\s*\$([0-9,]+\.\d{2})\s*(MXN)?", decoded)
+	amount_match = re.search(r"un monto de\s*\$+([0-9,]+\.\d{2})\s*(MXN)?", decoded)
 	date_match = re.search(r"El\s+(\d{2}/\d{2}/\d{4})", decoded)
 	time_match = re.search(r"a las\s+(\d{2}:\d{2}:\d{2})\s*hrs", decoded)
 
