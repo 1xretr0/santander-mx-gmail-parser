@@ -118,6 +118,53 @@ class TestPurchaseNarrativeParser:
         assert tx["amount"] == 1234.56
 
 # ---------------------------------------------------------------------------
+# Test data: Purchase emails (narrative-style, whole sentence on one line)
+# ---------------------------------------------------------------------------
+PURCHASE_NARRATIVE_SINGLE_LINE_EMAIL = """\
+Estimado Cliente:
+
+Te informamos que se ha realizado una compra en el comercio EXAMPLE STORE con tu tarjeta de TDC terminación **1234, por un monto de $594.25 MXN.
+
+El 11/12/2026 a las 18:05:28 hrs.
+
+Atentamente:
+Santander México
+"""
+
+PURCHASE_NARRATIVE_CON_EMAIL = PURCHASE_NARRATIVE_SINGLE_LINE_EMAIL.replace(
+    "EXAMPLE STORE", "CAFE CON LECHE"
+)
+
+class TestPurchaseNarrativeSingleLine:
+    def test_parses_merchant(self):
+        tx = parse_transaction(PURCHASE_NARRATIVE_SINGLE_LINE_EMAIL)
+        assert tx["merchant"] == "EXAMPLE STORE"
+
+    def test_parses_amount(self):
+        tx = parse_transaction(PURCHASE_NARRATIVE_SINGLE_LINE_EMAIL)
+        assert tx["amount"] == 594.25
+
+    def test_parses_card_last4(self):
+        tx = parse_transaction(PURCHASE_NARRATIVE_SINGLE_LINE_EMAIL)
+        assert tx["card_last4"] == "1234"
+
+    def test_parses_date(self):
+        tx = parse_transaction(PURCHASE_NARRATIVE_SINGLE_LINE_EMAIL)
+        assert tx["date"] == "2026-12-11T18:05:28"
+
+    def test_type_is_purchase(self):
+        tx = parse_transaction(PURCHASE_NARRATIVE_SINGLE_LINE_EMAIL)
+        assert tx["type"] == "purchase"
+
+    def test_bank_is_santander_likeu(self):
+        tx = parse_transaction(PURCHASE_NARRATIVE_SINGLE_LINE_EMAIL)
+        assert tx["bank"] == BANK_SANTANDER_LIKEU
+
+    def test_merchant_containing_con(self):
+        tx = parse_transaction(PURCHASE_NARRATIVE_CON_EMAIL)
+        assert tx["merchant"] == "CAFE CON LECHE"
+
+# ---------------------------------------------------------------------------
 # Test data: Unique Points purchase emails
 # ---------------------------------------------------------------------------
 UNIQUE_POINTS_PURCHASE_EMAIL = """\

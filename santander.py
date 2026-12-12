@@ -254,7 +254,9 @@ def _parse_purchase(decoded: str) -> dict | None:
 
 def _parse_purchase_narrative(decoded: str) -> dict | None:
 	"""Parses the 'Pago/Compra con Tarjeta' narrative-style notification."""
-	merchant_match = re.search(rf"{PATTERN_PURCHASE_NARRATIVE}\s+(.+)", decoded, re.IGNORECASE)
+	merchant_match = re.search(
+		rf"{PATTERN_PURCHASE_NARRATIVE}\s+(.+?)\s+con tu tarjeta", decoded, re.IGNORECASE | re.DOTALL
+	)
 	card_match = re.search(rf"{PATTERN_ACCOUNT_TERMINATION}\s*\*{{0,2}}(\d{{4}})", decoded)
 	amount_match = re.search(r"un monto de\s*\$([0-9,]+\.\d{2})\s*(MXN)?", decoded)
 	date_match = re.search(r"El\s+(\d{2}/\d{2}/\d{4})", decoded)
